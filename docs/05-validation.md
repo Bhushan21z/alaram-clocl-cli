@@ -93,6 +93,13 @@ harness, not the program:
 
 Both were re-run properly instead of recording either result.
 
+A third case came later, while recording the walkthrough video. The recorder had been
+started as a background job, so the whole process tree, including `pytest`, inherited
+SIGINT as ignored (`signal.getsignal(SIGINT)` returned `1`, which is SIG_IGN). Three
+Ctrl+C tests failed on screen. Run in the foreground, the same tests passed (`4 passed`).
+The recorder now resets SIGINT to the default in its child process, and the video was
+re-recorded.
+
 ## Static checks and automated tests (final run, after `scripts/` was added)
 
 ```text

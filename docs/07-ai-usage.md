@@ -56,10 +56,11 @@ Listed in the order they were found.
    closed pipe or terminal gave tracebacks; three tests could never fail. All are in
    `06-review.md` with evidence and fixes. None of these were caught by the building
    agent's own 138 tests, which is why the review step exists.
-6. **The validation harness misled twice.** A backgrounded process in non-interactive
-   bash ignores SIGINT, and `pgrep -f` matched its own command line. Both looked like
-   product bugs. They were investigated, re-run correctly and recorded in
-   `05-validation.md`.
+6. **The validation harness misled three times.** A backgrounded process in
+   non-interactive bash ignores SIGINT (twice: once in validation, and once when the
+   video recorder ran `pytest` with SIGINT inherited as ignored), and `pgrep -f` matched
+   its own command line. All three looked like product bugs. They were investigated,
+   re-run correctly and recorded in `05-validation.md`.
 
 ## Review suggestions that were declined or narrowed
 
