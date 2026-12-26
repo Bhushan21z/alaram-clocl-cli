@@ -117,6 +117,7 @@ uv run pytest -q                      # 154 tests, ~25 s (e2e tests use real sec
 uv run ruff check . && uv run ruff format --check .
 uv run mypy                           # strict
 uv run python scripts/mutation_check.py   # injects 14 bugs, expects 14 caught
+TZ=America/New_York python3 scripts/dst_check.py   # the DST experiment behind ADR-004
 ```
 
 ```text

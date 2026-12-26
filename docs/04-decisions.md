@@ -49,7 +49,8 @@ the decision.
   (b) `zoneinfo` with the system zone name; (c) naive local date + time → `.timestamp()`.
 - **Decision:** (c).
 - **Why:** (a) attaches a *fixed* UTC offset and rang one hour late in a verified
-  experiment (8.5 h instead of 7.5 h on the 2026 New York spring-forward night). (b) needs the
+  experiment (8.5 h instead of 7.5 h on the 2026 New York spring-forward night;
+  reproduce with `TZ=America/New_York python3 scripts/dst_check.py`). (b) needs the
   IANA zone name, which is not reliably discoverable on every system. (c) delegates to
   the platform's local-time rules for the target date; gaps and overlaps follow PEP 495
   `fold=0`.
