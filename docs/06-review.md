@@ -40,13 +40,13 @@ After fixing, it re-ran the reviewer's own probe scripts against the new code.
 | R14b | Nit | On a pipe, `"  \n"` was ignored but `"\n"` dismissed | **Fixed.** Blank line = Enter | `interpret_key` parametrized case |
 | R14c | Nit | Fall-back overlap time printed without a zone | **Won't fix.** Rare. Would add noise to every confirmation line | — |
 
-**Result:** 10 fixed, 1 partly fixed, 5 accepted or documented with reasons. No open
-Medium findings.
+**Result:** 11 fixed, 1 partly fixed (R7), 4 accepted or documented with reasons (R9,
+R10, R14a, R14c). No open Medium findings.
 
 ## Mutation check (after fixes)
 
 To check that the tests detect real bugs, 14 typical alarm-clock bugs were injected one
-at a time into a scratch copy and the suite was run (`/tmp/alarm-mut/mutate.py`, output
+at a time into a scratch copy and the suite was run (`scripts/mutation_check.py`; output
 recorded below).
 
 ```text

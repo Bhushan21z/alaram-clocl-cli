@@ -80,3 +80,10 @@ Listed in the order they were found.
   and signal edge cases. Those matter for an alarm clock, but not all of them were
   needed to show the approach.
 - Test the macOS path on real hardware, and run a real lid-close suspend test.
+
+## The video
+
+The narrated video is a walkthrough recorded after the build. Every command in it runs
+live against this repository. The build itself ran inside the agent session, with no
+screen recorder running. The session transcript is the record of the build as it
+happened.

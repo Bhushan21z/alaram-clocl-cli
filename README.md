@@ -7,10 +7,10 @@ speaker, and without leaving your terminal broken.
 
 ```console
 $ alarm in 25m --label "Tea"
-⏰ Alarm "Tea" set for 21:15 · Sat 26 Dec (in 0:25:00). Ctrl+C to cancel.
+⏰ Alarm "Tea" set for 21:15:40 · Sat 26 Dec (in 0:25:00). Ctrl+C to cancel.
 ⏳ 0:24:59 until Tea
 ...
-🔔 ALARM — Tea — 21:15   [s] snooze 9m · [d]/Enter dismiss (stops in 57s)
+🔔 ALARM — Tea — 21:15:40   [s] snooze 9m · [d]/Enter dismiss (stops in 57s)
 ✅ Alarm dismissed.
 ```
 

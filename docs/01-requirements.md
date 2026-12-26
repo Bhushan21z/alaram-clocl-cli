@@ -4,8 +4,17 @@ Status: agreed before any code was written (see git history: docs commit precede
 
 ## 1. Brief, as given
 
-> Build an alarm clock as a Python CLI application. CLI only, no web UI, no database.
-> There's no detailed spec; decide what to build with the time you have (30 minutes).
+> Next step for the Senior Software Engineer role, a 30-minute build exercise.
+>
+> Task: Build an alarm clock as a Python CLI application. CLI only, no web UI, no React,
+> no database. There's no detailed spec; decide what to build with the time you have.
+>
+> Use any AI tools you normally use. Before coding, use AI to refine requirements,
+> design, and implementation plan, we want to see that thinking.
+>
+> Submit: GitHub repo (source + README). Screen recording with narration of your
+> process while building the alarm clock. CV.
+>
 > We care more about how you make engineering decisions, define problems, direct AI,
 > review output, validate the result, than the number of features.
 

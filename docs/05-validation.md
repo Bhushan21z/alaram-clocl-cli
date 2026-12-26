@@ -93,12 +93,12 @@ harness, not the program:
 
 Both were re-run properly instead of recording either result.
 
-## Static checks and automated tests (final run)
+## Static checks and automated tests (final run, after `scripts/` was added)
 
 ```text
 $ uv run ruff check .          All checks passed!
-$ uv run ruff format --check . 22 files already formatted
-$ uv run mypy                  Success: no issues found in 16 source files
+$ uv run ruff format --check . 26 files already formatted
+$ uv run mypy                  Success: no issues found in 18 source files
 $ uv run pytest -q             154 passed in 23.86s
 ```
 
@@ -114,7 +114,9 @@ Mutation check: 14/14 injected bugs caught (see `06-review.md`).
 ## Actual vs planned
 
 The plan in `03-implementation-plan.md` was followed in order: docs → parsing → runner →
-adapters/CLI → e2e → review → validation. The git history shows the same sequence.
+adapters/CLI → e2e → review → validation. The git history shows the same sequence. The
+runner, adapters/CLI and e2e work were committed as three slices in one step at 20:25,
+once all three were green, so those three commits share a timestamp.
 The time went over the 30-minute box. Most of the overrun was in the adapters
 (terminal modes, signals, job control) and in fixing the review findings. Those were not
 cut, because the reliability goals rank above feature count. The cut-line
