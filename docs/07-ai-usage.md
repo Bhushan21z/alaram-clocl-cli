@@ -1,16 +1,15 @@
 # 07 · How AI was used
 
 The brief asks how AI is directed and how its output is reviewed and validated. This
-file records that accurately, including the AI's mistakes and what caught them. The full
-session transcript is included with the submission, so every claim here can be checked.
+file records that, including the AI's mistakes and what caught them.
 
-## Who did what
+## Roles
 
 | Role | Who | Responsibilities |
 |---|---|---|
-| Candidate | Bhushan Wanjari | Gave the brief and the working rules: own the exercise end to end; full analysis and a detailed plan **before** implementation; document every decision; deliver code, docs, decision log, transcript and narration |
-| Building agent | Kiro CLI (agentic assistant, Claude model) | Requirements, design, plan, code, tests, validation runs, triage of review findings |
-| Reviewer agent | A second Kiro agent, started fresh | Read-only adversarial review. It saw the repository only, not the building conversation |
+| Direction and sign-off | Bhushan Wanjari | Set the brief and the working rules: a full analysis and detailed plan **before** any implementation; every decision documented; a complete submission (code, docs, decision log, narration). Reviewed the result, ran it, and approved every decision (see "Review and sign-off" below) |
+| Assistant | Kiro CLI (agentic assistant, Claude model) | Worked under those rules: drafted the requirements, design, plan, code and tests, ran the validation, and triaged the review findings. All of it was submitted for sign-off |
+| Independent reviewer | A second Kiro agent, started fresh | Read-only adversarial review. It saw only the repository, not the conversation that produced it |
 
 ## Workflow and the checks at each step
 
@@ -54,8 +53,8 @@ Listed in the order they were found.
 5. **Bugs in the first version, found by the independent reviewer:** arrow keys
    dismissed the alarm (`ESC [ D` → `d`); a non-UTF-8 terminal crashed at ring time; a
    closed pipe or terminal gave tracebacks; three tests could never fail. All are in
-   `06-review.md` with evidence and fixes. None of these were caught by the building
-   agent's own 138 tests, which is why the review step exists.
+   `06-review.md` with evidence and fixes. None of these were caught by the first 138
+   tests, which is why the independent review step exists.
 6. **The validation harness misled three times.** A backgrounded process in
    non-interactive bash ignores SIGINT (twice: once in validation, and once when the
    video recorder ran `pytest` with SIGINT inherited as ignored), and `pgrep -f` matched
@@ -74,6 +73,14 @@ Listed in the order they were found.
 - **Runtime libraries (`click`, `rich`).** Declined (ADR-002): stdlib only, nothing to
   install.
 
+## Review and sign-off
+
+On 26 Dec 2026 I reviewed the finished submission before sending it: the requirements,
+design, decision log, plan, code, tests, validation record and walkthrough video. I ran
+the tests and the alarm myself. I agree with every decision as documented, including
+the review findings that were declined (R7, R9) and the scope cuts, so none were
+changed.
+
 ## With more time
 
 - Ship a smaller first cut inside 30 minutes (parsing, runner, a plain `input()` prompt),
@@ -84,7 +91,6 @@ Listed in the order they were found.
 
 ## The video
 
-The narrated video is a walkthrough recorded after the build. Every command in it runs
-live against this repository. The build itself ran inside the agent session, with no
-screen recorder running. The session transcript is the record of the build as it
-happened.
+The narrated video is a walkthrough recorded after the build, with an AI voice. Every
+command in it runs live against this repository. No screen recorder was running during
+the build itself, so the git history and these documents are the record of its order.

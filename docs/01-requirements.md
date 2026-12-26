@@ -1,6 +1,6 @@
 # 01 · Requirements
 
-Status: agreed before any code was written (see git history: docs commit precedes code commits).
+Status: written and committed before any code (see git history: the docs commit precedes the code commits).
 
 ## 1. Brief, as given
 

@@ -25,7 +25,7 @@ The git history shows the docs committed before any code.
 | [04 Decisions](docs/04-decisions.md) | 15 short ADRs: options considered, choice, consequences |
 | [05 Validation](docs/05-validation.md) | Every acceptance criterion run against the real binary, with output |
 | [06 Review](docs/06-review.md) | Independent AI review: 14 findings, triage, fixes, mutation check |
-| [07 AI usage](docs/07-ai-usage.md) | Who did what (human vs AI agents), how output was verified, what was corrected |
+| [07 AI usage](docs/07-ai-usage.md) | Roles, how the AI was directed, how its output was verified, what was corrected, review and sign-off |
 
 ## Install
 

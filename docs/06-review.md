@@ -3,7 +3,7 @@
 ## How the review was run
 
 After the build was green (138 tests, ruff, `mypy --strict`), a **separate AI agent** was
-given the repository with no access to the building agent's conversation or reasoning. Its instructions:
+given the repository with no access to the conversation or reasoning that produced it. Its instructions:
 
 - read-only for the repo (scratch files only under `/tmp/alarm-review/`);
 - read `01-requirements.md` and `02-design.md`, then all source and tests;
@@ -17,9 +17,9 @@ It wrote its own pty/signal probe scripts and ran a mutation check on a scratch 
 
 ## Triage
 
-The building agent reproduced every Medium finding before accepting it (R1: the left arrow key
+Every Medium finding was reproduced before it was accepted (R1: the left arrow key
 dismissed the alarm, exit 0; R2: `UnicodeEncodeError` raised from `display.ringing`).
-After fixing, it re-ran the reviewer's own probe scripts against the new code.
+After fixing, the reviewer's own probe scripts were re-run against the new code.
 
 | ID | Sev | Finding | Decision | Evidence after fix |
 |---|---|---|---|---|
