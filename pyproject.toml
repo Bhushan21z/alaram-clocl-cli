@@ -1,0 +1,41 @@
+[project]
+name = "alarm-clock"
+dynamic = ["version"]
+description = "A terminal alarm clock that rings on time: absolute or relative times, snooze, DST- and sleep-aware."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Bhushan Wanjari" }]
+dependencies = []
+classifiers = [
+    "Environment :: Console",
+    "Operating System :: POSIX",
+    "Programming Language :: Python :: 3",
+]
+
+[project.scripts]
+alarm = "alarm_clock.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/alarm_clock/__init__.py"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
