@@ -1,8 +1,13 @@
-"""Everything the user sees. TTY: one live status line. Pipe: one plain line per event."""
+"""Everything the user sees. TTY: one live status line. Pipe: one plain line per event.
+
+Output problems (hung-up terminal, closed pipe, non-UTF-8 locale) must never stop
+the alarm from ringing, so writes never raise and non-UTF-8 streams get ASCII text.
+"""
 
 from __future__ import annotations
 
 import math
+import shutil
 from collections.abc import Callable
 from datetime import datetime
 from typing import Protocol, TextIO
@@ -56,14 +61,19 @@ class TerminalDisplay:
         label: str | None = None,
         snooze_seconds: int = 540,
         foreground: Callable[[], bool] = lambda: True,
+        columns: Callable[[], int] = lambda: shutil.get_terminal_size().columns,
     ) -> None:
         self._out = stream
         self._tty = is_tty
         self._label = label
         self._snooze = snooze_seconds
         self._foreground = foreground
+        self._columns = columns
         encoding = (getattr(stream, "encoding", None) or "").lower().replace("-", "")
-        self._icons = is_tty and encoding.startswith("utf")
+        unicode = encoding.startswith("utf")
+        self._icons = is_tty and unicode
+        self._dash, self._dot, self._more = ("—", "·", "…") if unicode else ("-", "-", "...")
+        self._broken = False
         self._status_shown = False
         self._ring_announced = False
 
@@ -71,7 +81,7 @@ class TerminalDisplay:
     def armed(self, target: float, now: float) -> None:
         name = f' "{self._label}"' if self._label else ""
         self._event(
-            f"{self._icon('⏰')}Alarm{name} set for {format_clock(target)} · "
+            f"{self._icon('⏰')}Alarm{name} set for {format_clock(target)} {self._dot} "
             f"{format_date(target)} (in {format_span(target - now)}). Ctrl+C to cancel."
         )
 
@@ -105,7 +115,8 @@ class TerminalDisplay:
         self._status(f"{self._icon('⏳')}{format_span(remaining)}{name}")
 
     def ringing(self, target: float, seconds_left: float) -> None:
-        title = f"ALARM — {self._label} — " if self._label else "ALARM — "
+        dash = self._dash
+        title = f"ALARM {dash} {self._label} {dash} " if self._label else f"ALARM {dash} "
         title += format_clock(target)
         if not self._tty:
             if not self._ring_announced:
@@ -114,7 +125,7 @@ class TerminalDisplay:
             return
         self._ring_announced = True
         self._status(
-            f"{self._icon('🔔')}{title}   [s] snooze {format_duration(self._snooze)} · "
+            f"{self._icon('🔔')}{title}   [s] snooze {format_duration(self._snooze)} {self._dot} "
             "[d]/Enter dismiss "
             f"(stops in {math.ceil(seconds_left)}s)"
         )
@@ -124,13 +135,24 @@ class TerminalDisplay:
         return f"{icon} " if self._icons else ""
 
     def _status(self, text: str) -> None:
-        self._out.write(CLEAR_LINE + text)
-        self._out.flush()
+        # A status line wider than the terminal wraps, and "\r ESC[K" then only
+        # clears the last row, so every redraw would leave a line behind.
+        limit = max(20, self._columns() - 2)  # -2: an emoji is two columns wide
+        if len(text) > limit:
+            text = text[: limit - len(self._more)] + self._more
+        self._write(CLEAR_LINE + text)
         self._status_shown = True
 
     def _event(self, text: str) -> None:
-        if self._status_shown:
-            self._out.write(CLEAR_LINE)
-            self._status_shown = False
-        self._out.write(text + "\n")
-        self._out.flush()
+        prefix = CLEAR_LINE if self._status_shown else ""
+        self._status_shown = False
+        self._write(prefix + text + "\n")
+
+    def _write(self, text: str) -> None:
+        if self._broken:
+            return
+        try:
+            self._out.write(text)
+            self._out.flush()
+        except (OSError, ValueError):  # terminal hung up, pipe closed, stream closed
+            self._broken = True

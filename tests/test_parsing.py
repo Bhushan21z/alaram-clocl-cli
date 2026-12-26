@@ -67,6 +67,9 @@ def test_parse_when_accepts(text: str, expected: object) -> None:
         ("at 25m", "'at' expects a time of day"),
         ("-5m", "Could not understand"),
         ("5m30", "Could not understand"),
+        ("\u0661:\u0663\u0660", "Could not understand"),  # Arabic-Indic digits
+        ("\u0662\u0665", "Could not understand"),
+        ("1" * 5000 + "m", "too long"),
     ],
 )
 def test_parse_when_rejects_with_helpful_message(text: str, message_part: str) -> None:

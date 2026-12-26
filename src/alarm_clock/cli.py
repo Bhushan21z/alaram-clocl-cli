@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import os
 import signal
 import sys
 import time
@@ -34,7 +35,8 @@ examples:
 
 while ringing: s = snooze, d or Enter = dismiss, Ctrl+C = cancel
 
-exit codes: 0 dismissed, 2 invalid input, 3 missed (no response), 130 cancelled
+exit codes: 0 dismissed, 2 invalid input, 3 missed (no response),
+            130 Ctrl+C, 143 SIGTERM, 129 terminal closed (SIGHUP)
 """
 
 
@@ -90,7 +92,10 @@ def build_parser() -> argparse.ArgumentParser:
 def to_seconds(text: str, bare_unit_seconds: int) -> int:
     """A bare number uses the option's default unit; otherwise a duration with a unit."""
     stripped = text.strip()
-    seconds = int(stripped) * bare_unit_seconds if stripped.isdigit() else parse_duration(text)
+    if stripped.isascii() and stripped.isdigit() and len(stripped) <= 9:
+        seconds = int(stripped) * bare_unit_seconds
+    else:
+        seconds = parse_duration(text)
     if not 0 < seconds <= MAX_SECONDS:
         raise ParseError(f"Must be between 1 second and 24 hours, got {text!r}.")
     return seconds
@@ -105,6 +110,17 @@ def clean_label(label: str | None) -> str | None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    # A label or symbol the terminal's encoding cannot show must not crash the alarm.
+    for stream in (sys.stdout, sys.stderr):
+        with contextlib.suppress(AttributeError, ValueError):
+            stream.reconfigure(errors="replace")  # type: ignore[union-attr]
+    try:
+        return _run(argv)
+    finally:
+        _flush_or_silence_stdout()
+
+
+def _run(argv: Sequence[str] | None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
@@ -153,6 +169,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         display.cancelled()
         return stop.exit_code
     return EXIT_OK if outcome is Outcome.DISMISSED else EXIT_MISSED
+
+
+def _flush_or_silence_stdout() -> None:
+    """Avoid "Exception ignored ... BrokenPipeError" and exit 120 when stdout is gone."""
+    try:
+        sys.stdout.flush()
+    except (OSError, ValueError):
+        with contextlib.suppress(OSError, ValueError):
+            devnull = os.open(os.devnull, os.O_WRONLY)
+            os.dup2(devnull, sys.stdout.fileno())
 
 
 def _key_source() -> KeySource:

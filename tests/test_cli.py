@@ -14,7 +14,7 @@ def test_to_seconds(text: str, unit: int, expected: int) -> None:
     assert to_seconds(text, unit) == expected
 
 
-@pytest.mark.parametrize("text", ["0", "abc", "-1", "1441", "99999999999"])
+@pytest.mark.parametrize("text", ["0", "abc", "-1", "1441", "99999999999", "\u00b2", "9" * 5000])
 def test_to_seconds_rejects(text: str) -> None:
     with pytest.raises(ParseError):
         to_seconds(text, 60)

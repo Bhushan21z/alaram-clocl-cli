@@ -40,7 +40,7 @@ class AlarmConfig:
 
 def interpret_key(token: str) -> _Action | None:
     """Map a raw key or line to an action. Unknown input is ignored."""
-    if token in ("\n", "\r", "\r\n"):
+    if token.endswith(("\n", "\r")) and not token.strip():  # Enter, or a blank line
         return _Action.DISMISS
     word = token.strip().lower()
     if word in ("s", "snooze"):

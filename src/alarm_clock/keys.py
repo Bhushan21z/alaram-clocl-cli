@@ -32,6 +32,10 @@ def is_foreground(fd: int) -> bool:
         return False
 
 
+ESCAPE_WAIT = 0.03  # seconds: the rest of an escape sequence arrives within this
+MAX_LINE = 1024  # bytes: longer unterminated input from a pipe is discarded
+
+
 class TerminalKeys:
     """Single keypresses from a TTY, in cbreak mode only while ringing.
 
@@ -74,7 +78,18 @@ class TerminalKeys:
         if not data:  # terminal hung up
             self._sleep(timeout)
             return None
+        if data == b"\x1b":
+            # Arrow and function keys send ESC + more bytes; Left is ESC [ D, and that
+            # "D" must not dismiss the alarm. Swallow the whole sequence.
+            self._drain()
+            return None
         return data.decode(errors="ignore")
+
+    def _drain(self) -> None:
+        for _ in range(16):
+            ready, _, _ = select.select([self._fd], [], [], ESCAPE_WAIT)
+            if not ready or not os.read(self._fd, 64):
+                return
 
     def _ensure_cbreak(self) -> bool:
         if self._saved is not None:
@@ -101,6 +116,7 @@ class PipeKeys:
         self._sleep = sleep
         self._buffer = b""
         self._eof = fd is None
+        self._skipping = False  # inside an oversized line: drop bytes up to its newline
 
     def listening(self) -> contextlib.AbstractContextManager[None]:
         return contextlib.nullcontext()
@@ -118,6 +134,8 @@ class PipeKeys:
         chunk = os.read(self._fd, 4096)
         if chunk:
             self._buffer += chunk
+            if b"\n" not in self._buffer and len(self._buffer) > MAX_LINE:
+                self._buffer, self._skipping = b"", True  # keep memory bounded
         else:
             self._eof = True
             if self._buffer:
@@ -125,6 +143,12 @@ class PipeKeys:
         return self._pop_line()
 
     def _pop_line(self) -> str | None:
+        if self._skipping:
+            _, newline, rest = self._buffer.partition(b"\n")
+            if not newline:
+                self._buffer = b""
+                return None
+            self._buffer, self._skipping = rest, False
         line, newline, rest = self._buffer.partition(b"\n")
         if not newline:
             return None

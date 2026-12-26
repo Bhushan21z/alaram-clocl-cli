@@ -5,9 +5,11 @@ from __future__ import annotations
 import contextlib
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
 from typing import Protocol, TextIO
 
 # (player, sound file) candidates, first available wins.
@@ -77,8 +79,11 @@ class SoundRinger:
         self._sound_ok = False
         sound, self._sound = self._sound, None
         notifier, self._notifier = self._notifier, None
-        _terminate(sound)
-        _terminate(notifier, grace=0.5)
+        # A second Ctrl+C here would abort cleanup between terminate() and kill()
+        # and could orphan the player. Defer signals until the children are reaped.
+        with _signals_deferred():
+            _terminate(sound)
+            _terminate(notifier, grace=0.5)
 
     def _keep_sound_playing(self) -> None:
         if not self._sound_ok or self._sound_command is None:
@@ -117,6 +122,19 @@ def _spawn(command: list[str] | None) -> subprocess.Popen[bytes] | None:
         )
     except OSError:
         return None
+
+
+@contextlib.contextmanager
+def _signals_deferred() -> Iterator[None]:
+    if not hasattr(signal, "pthread_sigmask"):  # pragma: no cover - non-POSIX
+        yield
+        return
+    deferred = {signal.SIGINT, signal.SIGTERM, signal.SIGHUP}
+    previous = signal.pthread_sigmask(signal.SIG_BLOCK, deferred)
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, previous)
 
 
 def _terminate(process: subprocess.Popen[bytes] | None, grace: float = 1.0) -> None:

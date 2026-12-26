@@ -4,6 +4,7 @@ import io
 import os
 import pty
 import shutil
+import signal
 import sys
 import termios
 import time
@@ -16,6 +17,7 @@ from alarm_clock import keys as keys_module
 from alarm_clock.display import TerminalDisplay, format_duration, format_span
 from alarm_clock.keys import PipeKeys, TerminalKeys
 from alarm_clock.ringer import SoundRinger, find_sound_command, notification_command
+from alarm_clock.ringer import _signals_deferred as ringer_signals_deferred
 
 # --------------------------------------------------------------------------- keys
 
@@ -47,6 +49,21 @@ def test_terminal_keys_cbreak_flush_and_restore(
         os.write(master, b"s")  # single key, no Enter
         assert keys.read(1.0) == "s"
     assert termios.tcgetattr(slave) == original
+
+
+def test_terminal_keys_ignore_arrow_and_function_keys(
+    pty_pair: tuple[int, int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Left arrow is ESC [ D; the trailing D must not dismiss the alarm."""
+    master, slave = pty_pair
+    monkeypatch.setattr(keys_module, "is_foreground", lambda fd: True)
+    keys = TerminalKeys(slave)
+    with keys.listening():
+        for sequence in (b"\x1b[D", b"\x1bOD", b"\x1b[15~"):
+            os.write(master, sequence)
+            assert keys.read(1.0) is None
+        os.write(master, b"s")
+        assert keys.read(1.0) == "s"
 
 
 def test_terminal_keys_restore_on_exception(
@@ -102,6 +119,20 @@ def test_pipe_keys_reads_buffered_lines_and_stops_polling_at_eof() -> None:
         assert slept == [0.25, 0.25], "after EOF it must sleep, not spin on select()"
     finally:
         os.close(read_fd)
+
+
+def test_pipe_keys_discards_oversized_unterminated_input() -> None:
+    read_fd, write_fd = os.pipe()
+    keys = PipeKeys(read_fd, sleep=lambda s: None)
+    try:
+        os.write(write_fd, b"x" * 5000)
+        assert keys.read(0.5) is None
+        assert keys.read(0.5) is None
+        os.write(write_fd, b"xxx\nd\n")  # end of the oversized line, then a real answer
+        assert keys.read(0.5) == "d\n"
+    finally:
+        os.close(read_fd)
+        os.close(write_fd)
 
 
 def test_pipe_keys_without_stdin_sleeps() -> None:
@@ -207,6 +238,16 @@ def test_no_bell_when_disabled() -> None:
     assert out.getvalue() == ""
 
 
+def test_stop_defers_ctrl_c_until_children_are_reaped() -> None:
+    """A second Ctrl+C during cleanup is delivered only after cleanup finished."""
+    reached_end = False
+    with pytest.raises(KeyboardInterrupt), ringer_signals_deferred():
+        os.kill(os.getpid(), signal.SIGINT)
+        time.sleep(0.05)
+        reached_end = True
+    assert reached_end
+
+
 def test_notification_label_cannot_become_an_option(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
     command = notification_command("--help")
@@ -251,6 +292,42 @@ def test_tty_display_redraws_status_line_and_clears_before_events() -> None:
     assert text.startswith("\r\x1b[K") and "0:00:05 remaining" in text
     assert "snooze 9m" in text
     assert text.endswith("\r\x1b[KAlarm dismissed.\n")
+
+
+class _Latin1(io.StringIO):
+    encoding = "latin-1"
+
+
+def test_non_utf8_stream_gets_ascii_only() -> None:
+    """Writing an em dash to a Latin-1 terminal used to crash at ring time."""
+    out = _Latin1()
+    display = TerminalDisplay(out, is_tty=True, label="Tea", columns=lambda: 200)
+    display.armed(1_000_060.0, 1_000_000.0)
+    display.ringing(1_000_060.0, 30)
+    display.dismissed()
+    assert out.getvalue().isascii()
+    assert "ALARM - Tea - " in out.getvalue()
+
+
+class _Broken(io.StringIO):
+    def write(self, text: str) -> int:
+        raise OSError(5, "Input/output error")
+
+
+def test_write_errors_never_escape_the_display() -> None:
+    """Hung-up terminal or closed pipe: the alarm logic must keep running."""
+    display = TerminalDisplay(_Broken(), is_tty=True)
+    display.countdown(3)
+    display.ringing(1_000_000.0, 10)
+    display.cancelled()
+
+
+def test_status_line_is_truncated_to_terminal_width() -> None:
+    out = io.StringIO()
+    display = TerminalDisplay(out, is_tty=True, label="L" * 200, columns=lambda: 60)
+    display.ringing(1_000_000.0, 30)
+    line = out.getvalue().removeprefix("\r\x1b[K")
+    assert len(line) == 58 and line.endswith("...")  # StringIO has no encoding: ASCII
 
 
 def test_tty_display_quiet_countdown_when_backgrounded() -> None:

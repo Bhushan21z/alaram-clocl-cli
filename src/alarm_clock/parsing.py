@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 MAX_SECONDS = 24 * 60 * 60
+MAX_INPUT = 64  # characters; nobody types a longer time, and it bounds int() work
 EXAMPLES = "Examples: 07:30, 7:15pm, 25m, 1h30m, 90s."
 
 
@@ -39,12 +40,15 @@ AlarmSpec = TimeOfDay | Duration
 _H = r"(?:h|hr|hrs|hour|hours)"
 _M = r"(?:m|min|mins|minute|minutes)"
 _S = r"(?:s|sec|secs|second|seconds)"
+# re.ASCII: \d must not match other scripts' digits (e.g. Arabic-Indic).
 _DURATION_RE = re.compile(
-    rf"(?:(?P<h>\d+)\s*{_H})?\s*(?:(?P<m>\d+)\s*{_M})?\s*(?:(?P<s>\d+)\s*{_S})?"
+    rf"(?:(?P<h>\d+)\s*{_H})?\s*(?:(?P<m>\d+)\s*{_M})?\s*(?:(?P<s>\d+)\s*{_S})?",
+    re.ASCII,
 )
-_TIME_24_RE = re.compile(r"(?P<h>\d{1,2}):(?P<m>\d{2})(?::(?P<s>\d{2}))?")
+_TIME_24_RE = re.compile(r"(?P<h>\d{1,2}):(?P<m>\d{2})(?::(?P<s>\d{2}))?", re.ASCII)
 _TIME_12_RE = re.compile(
-    r"(?P<h>\d{1,2})(?::(?P<m>\d{2})(?::(?P<s>\d{2}))?)?\s*(?P<ampm>[ap])\.?m\.?"
+    r"(?P<h>\d{1,2})(?::(?P<m>\d{2})(?::(?P<s>\d{2}))?)?\s*(?P<ampm>[ap])\.?m\.?",
+    re.ASCII,
 )
 
 
@@ -56,6 +60,7 @@ def parse_when(text: str) -> AlarmSpec:
     agree with what follows.
     """
     raw = " ".join(text.split())
+    _check_length(raw)
     body = raw.lower()
     keyword = None
     for word in ("in", "at"):
@@ -78,6 +83,7 @@ def parse_when(text: str) -> AlarmSpec:
 
 def parse_duration(text: str) -> int:
     """Parse a duration with units (``30s``, ``5m``, ``1h30m``) into whole seconds."""
+    _check_length(text)
     spec = _parse_duration(" ".join(text.lower().split()))
     if spec is None:
         raise ParseError(f"Invalid duration {text!r}. Use a unit, e.g. 30s, 5m or 1h30m.")
@@ -107,6 +113,11 @@ def resolve(spec: AlarmSpec, now: float) -> float:
             if candidate > now:
                 return candidate
     raise ValueError(f"Could not find the next occurrence of {spec}")  # pragma: no cover
+
+
+def _check_length(text: str) -> None:
+    if len(text) > MAX_INPUT:
+        raise ParseError(f"Input is too long ({len(text)} characters). {EXAMPLES}")
 
 
 def _parse_time_of_day(body: str) -> TimeOfDay | None:
@@ -152,7 +163,7 @@ def _check_minute_second(body: str, minute: int, second: int) -> None:
 
 
 def _explain_unparseable(raw: str, body: str) -> str:
-    if body.isdigit():
+    if body.isascii() and body.isdigit():
         return (
             f"{raw!r} is ambiguous. Add a unit for a duration ({body}m, {body}s) "
             "or use HH:MM for a time of day (07:30)."

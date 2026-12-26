@@ -100,6 +100,36 @@ def test_signal_while_ringing_cancels_cleanly(sig: signal.Signals, code: int) ->
     assert "Traceback" not in err
 
 
+def test_non_utf8_output_still_rings() -> None:
+    """Review finding R2: a Latin-1 stdout used to crash exactly when ringing."""
+    result = subprocess.run(
+        [*ALARM, "1s", *QUIET, "--ring-timeout", "1", "--label", "Café ☕"],
+        capture_output=True,
+        timeout=15,
+        check=False,
+        env={**os.environ, "PYTHONIOENCODING": "latin-1"},
+    )
+    assert result.returncode == 3, result.stderr
+    assert b"ALARM - Caf\xe9 ? - " in result.stdout
+    assert b"Traceback" not in result.stderr
+
+
+def test_closed_stdout_does_not_crash() -> None:
+    """Review finding R4: `alarm 1s | head -1` used to exit 120 with a traceback."""
+    proc = subprocess.Popen(
+        [*ALARM, "1s", *QUIET, "--ring-timeout", "1"],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    assert proc.stdout is not None and proc.stderr is not None
+    proc.stdout.readline()
+    proc.stdout.close()
+    err = proc.stderr.read()
+    assert proc.wait(timeout=10) == 3
+    assert b"Traceback" not in err and b"Exception ignored" not in err
+
+
 # --------------------------------------------------------------------------- pseudo-TTY
 
 
@@ -135,7 +165,13 @@ def run_in_pty(
                 output += chunk
         attrs = termios.tcgetattr(master)
     finally:
-        _, status = os.waitpid(pid, 0)
+        reaped, status = os.waitpid(pid, os.WNOHANG)
+        if reaped == 0:  # still running at the deadline: give it a moment, then kill
+            time.sleep(0.5)
+            reaped, status = os.waitpid(pid, os.WNOHANG)
+            if reaped == 0:
+                os.kill(pid, signal.SIGKILL)
+                _, status = os.waitpid(pid, 0)
         os.close(master)
     return os.waitstatus_to_exitcode(status), output.decode(errors="replace"), attrs
 
@@ -162,6 +198,13 @@ def test_tty_type_ahead_does_not_dismiss() -> None:
     assert code == 3, out
     assert "missed" in out
     assert _cooked(attrs)
+
+
+def test_tty_arrow_key_does_not_dismiss() -> None:
+    """Review finding R1: ESC [ D used to be read as 'D' and dismiss."""
+    code, out, _ = run_in_pty(["1s", *QUIET, "--ring-timeout", "2"], [("stops in", b"\x1b[D")])
+    assert code == 3, out
+    assert "dismissed" not in out
 
 
 def test_tty_ctrl_c_while_ringing_restores_terminal() -> None:

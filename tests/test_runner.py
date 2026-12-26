@@ -51,11 +51,18 @@ def test_rings_on_time_and_dismiss_exits() -> None:
 
 
 def test_never_rings_early() -> None:
-    runner, clock, _, ringer, _ = make([(10.0, "d")])
-    seen_running_early = []
-    clock.on_sleep = lambda c: seen_running_early.append(ringer.running and c.t < START + 10)
+    """Records the virtual time at which the ringer starts; must be >= target."""
+    runner, clock, _, ringer, _ = make([(10.5, "d")], delay=10)
+    started_at: list[float] = []
+    original_start = ringer.start
+
+    def start(label: str | None) -> None:
+        started_at.append(clock.t)
+        original_start(label)
+
+    ringer.start = start  # type: ignore[method-assign]
     runner.run()
-    assert not any(seen_running_early)
+    assert started_at == [START + 10]
 
 
 def test_wait_ticks_are_at_most_one_second() -> None:
@@ -133,13 +140,12 @@ def test_ringer_stopped_and_listening_exited_on_ctrl_c() -> None:
     assert keys.listening_depth == 0
 
 
-def test_keys_only_read_while_ringing() -> None:
-    """AC12 at the logic level: nothing typed during the wait is consumed early."""
-    runner, _, keys, _, display = make([(2, "d"), (12, "d")], ring_timeout=30)
+def test_keys_are_not_read_while_waiting() -> None:
+    """A key typed while waiting cannot end the wait early. (Flushing that key when
+    ringing starts is TerminalKeys' job: test_adapters and test_e2e cover AC12.)"""
+    runner, _, keys, _, display = make([(2, "d")], ring_timeout=30)
     assert runner.run() is Outcome.DISMISSED
     assert keys.entered == 1
-    # The "d" scripted at t=2 is delivered only once ringing starts at t=10;
-    # flushing it on a real TTY is TerminalKeys' job (tested in test_adapters).
     assert ring_starts(display) == [10]
 
 
@@ -165,13 +171,21 @@ def test_on_time_ring_is_not_reported_late() -> None:
     runner, _, _, _, display = make([(11, "d")])
     runner.run()
     assert "late" not in display.names()
-    assert LATE_THRESHOLD >= 1.0
+
+
+def test_small_scheduling_delay_is_not_reported_late() -> None:
+    runner, clock, _, _, display = make([(12, "d")], delay=10)
+    clock.on_sleep = lambda c: setattr(c, "t", c.t + 0.4)  # each sleep oversleeps 0.4 s
+    runner.run()
+    lates = [args[0] for name, args in display.events if name == "late"]
+    assert all(late > LATE_THRESHOLD for late in lates)
+    assert lates == []
 
 
 @pytest.mark.parametrize(
     ("token", "expected"),
     [("s", "snooze"), ("S", "snooze"), ("snooze\n", "snooze"), ("\n", "dismiss"),
-     ("d", "dismiss"), ("x", None), ("", None), (" ", None)],
+     ("  \n", "dismiss"), ("d", "dismiss"), ("x", None), ("", None), (" ", None)],
 )  # fmt: skip
 def test_interpret_key(token: str, expected: str | None) -> None:
     action = interpret_key(token)
