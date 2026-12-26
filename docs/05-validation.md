@@ -81,17 +81,17 @@ does not).
 
 ## False alarms during validation (kept for honesty)
 
-Two of my first validation runs gave misleading results. Each was caused by the test
+Two of the first validation runs gave misleading results. Each was caused by the test
 harness, not the program:
 
-1. **"SIGINT exited 3 instead of 130."** I started the alarm with `&` in a
+1. **"SIGINT exited 3 instead of 130."** The alarm was started with `&` in a
    non-interactive bash. Such jobs start with SIGINT *ignored*
    (`SigIgn: 0000000000000006` in `/proc/<pid>/status`, bit 2 set), so the signal never
    arrived. Re-run on a real pty with `^C` typed: exit 130.
-2. **"2 pw-play processes left after exit."** `pgrep -f 'pw-play…'` matched my own
-   shell command line. `ps` filtered on the exact binary `/usr/bin/pw-play` showed none.
+2. **"2 pw-play processes left after exit."** `pgrep -f 'pw-play…'` matched the
+   validation shell's own command line. `ps` filtered on the exact binary `/usr/bin/pw-play` showed none.
 
-I re-ran both properly instead of recording either result.
+Both were re-run properly instead of recording either result.
 
 ## Static checks and automated tests (final run)
 
@@ -116,6 +116,6 @@ Mutation check: 14/14 injected bugs caught (see `06-review.md`).
 The plan in `03-implementation-plan.md` was followed in order: docs → parsing → runner →
 adapters/CLI → e2e → review → validation. The git history shows the same sequence.
 The time went over the 30-minute box. Most of the overrun was in the adapters
-(terminal modes, signals, job control) and in fixing the review findings. I chose not
-to cut those, because the reliability goals rank above feature count. The cut-line
+(terminal modes, signals, job control) and in fixing the review findings. Those were not
+cut, because the reliability goals rank above feature count. The cut-line
 items (notification, lateness, dry-run) were all delivered.

@@ -19,13 +19,13 @@ The git history shows the docs committed before any code.
 
 | Doc | What it shows |
 |---|---|
-| [01 Requirements](docs/01-requirements.md) | Problem framing, ambiguities and how I resolved them, MoSCoW scope, 12 acceptance criteria |
+| [01 Requirements](docs/01-requirements.md) | Problem framing, ambiguities and how they were resolved, MoSCoW scope, 12 acceptance criteria |
 | [02 Design](docs/02-design.md) | Architecture, state machine, time handling (suspend, DST), testing strategy |
 | [03 Plan](docs/03-implementation-plan.md) | Timeboxed build order, cut line, risks |
 | [04 Decisions](docs/04-decisions.md) | 15 short ADRs: options considered, choice, consequences |
 | [05 Validation](docs/05-validation.md) | Every acceptance criterion run against the real binary, with output |
 | [06 Review](docs/06-review.md) | Independent AI review: 14 findings, triage, fixes, mutation check |
-| [07 AI usage](docs/07-ai-usage.md) | How I directed the AI, what I checked, what I corrected |
+| [07 AI usage](docs/07-ai-usage.md) | Who did what (human vs AI agents), how output was verified, what was corrected |
 
 ## Install
 
@@ -106,7 +106,7 @@ Two time decisions matter most:
   clock stops during suspend, so a long sleep would ring late by however long the lid
   was closed ([ADR-003](docs/04-decisions.md#adr-003--wall-clock-polling-in-1-s-ticks-not-one-long-sleep-or-a-monotonic-deadline)).
 - **Resolve "07:30" on the local calendar**, not with a fixed UTC offset. A fixed offset
-  rings an hour late on the night clocks change. I checked this experimentally before
+  rings an hour late on the night clocks change. This was checked experimentally before
   choosing ([ADR-004](docs/04-decisions.md#adr-004--resolve-absolute-times-on-the-naive-local-calendar-convert-with-timestamp)).
 
 ## Development

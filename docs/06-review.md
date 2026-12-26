@@ -3,7 +3,7 @@
 ## How the review was run
 
 After the build was green (138 tests, ruff, `mypy --strict`), a **separate AI agent** was
-given the repository with no access to my conversation or reasoning. Its instructions:
+given the repository with no access to the building agent's conversation or reasoning. Its instructions:
 
 - read-only for the repo (scratch files only under `/tmp/alarm-review/`);
 - read `01-requirements.md` and `02-design.md`, then all source and tests;
@@ -15,11 +15,11 @@ given the repository with no access to my conversation or reasoning. Its instruc
 
 It wrote its own pty/signal probe scripts and ran a mutation check on a scratch copy.
 
-## My triage
+## Triage
 
-I reproduced every Medium finding myself before accepting it (R1: the left arrow key
+The building agent reproduced every Medium finding before accepting it (R1: the left arrow key
 dismissed the alarm, exit 0; R2: `UnicodeEncodeError` raised from `display.ringing`).
-After fixing, I re-ran the reviewer's own probe scripts against the new code.
+After fixing, it re-ran the reviewer's own probe scripts against the new code.
 
 | ID | Sev | Finding | Decision | Evidence after fix |
 |---|---|---|---|---|
@@ -33,7 +33,7 @@ After fixing, I re-ran the reviewer's own probe scripts against the new code.
 | R8 | Low | Long label → status wider than terminal → wraps and leaves a line behind on each redraw | **Fixed.** Status truncated to terminal width with `…` | `test_status_line_is_truncated_to_terminal_width` |
 | R9 | Low | With `stty tostop`, a background job is stopped at its first write and never rings | **Won't fix, documented.** `tostop` is an explicit user choice that background jobs must not write. Ignoring SIGTTOU would override it | README "Known limitations" |
 | R10 | Low | On spring-forward day, `02:30` set at 03:10 resolves to 03:30 today (20 min) | **Won't fix, documented.** The time doesn't exist that day. Both "03:30 today" and "02:30 tomorrow" are defensible, and the confirmation line shows exactly what was chosen | README "Known limitations" |
-| R11 | Low | Three runner tests could not fail (mutation-verified by the reviewer) | **Fixed.** `test_never_rings_early` now records when the ringer started. Misnamed test renamed to what it proves. Constant assertion replaced with a real "small delay is not late" test | My mutation run: early-ring mutant now fails `test_never_rings_early` (`[1000005.0] == [1000010.0]`) |
+| R11 | Low | Three runner tests could not fail (mutation-verified by the reviewer) | **Fixed.** `test_never_rings_early` now records when the ringer started. Misnamed test renamed to what it proves. Constant assertion replaced with a real "small delay is not late" test | Mutation run after the fix: early-ring mutant now fails `test_never_rings_early` (`[1000005.0] == [1000010.0]`) |
 | R12 | Low | pty test helper would hang the suite if the program hung | **Fixed.** SIGKILL the child after the deadline | — |
 | R13 | Nit | Docs: missing 05/06/README, exit codes 129/143 not documented, player re-spawn rule, "9 min" vs "9m" | **Fixed.** This file, `05-validation.md`, README, design exit-code table, `--help` epilog | — |
 | R14a | Nit | Ring timeout uses the wall clock | **Accepted.** Consistent with ADR-003. Changing the clock during a 60 s ring is not a real scenario | — |
@@ -45,8 +45,8 @@ Medium findings.
 
 ## Mutation check (after fixes)
 
-To check that the tests detect real bugs, I injected 14 typical alarm-clock bugs one
-at a time into a scratch copy and ran the suite (`/tmp/alarm-mut/mutate.py`, output
+To check that the tests detect real bugs, 14 typical alarm-clock bugs were injected one
+at a time into a scratch copy and the suite was run (`/tmp/alarm-mut/mutate.py`, output
 recorded below).
 
 ```text
@@ -80,8 +80,8 @@ runtime, docs commit before code commits.
 
 ## Reviewer's comment on size
 
-The reviewer noted that ~750 source lines is heavy for a 30-minute exercise. I agree
-the size is above the minimum. The extra code is almost all in the adapters (`keys.py`,
+The reviewer noted that ~750 source lines is heavy for a 30-minute exercise. That is
+fair: the size is above the minimum. The extra code is almost all in the adapters (`keys.py`,
 `ringer.py`, `display.py`), and each part exists because of a reliability requirement
 that a probe showed failing: signals, job control, encodings, pipes. The core
 (`parsing.py` + `runner.py`) stays small and pure.
