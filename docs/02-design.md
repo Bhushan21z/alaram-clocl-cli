@@ -31,7 +31,7 @@ While waiting (TTY):
 While ringing (TTY):
 
 ```text
-🔔 ALARM — Standup — 19:15   [s] snooze 9 min · [d]/Enter dismiss  (stops in 52s)
+🔔 ALARM — Standup — 19:15   [s] snooze 9m · [d]/Enter dismiss (stops in 52s)
 ```
 
 ### Exit codes (ADR-008)
@@ -43,6 +43,7 @@ While ringing (TTY):
 | 2 | Usage / input error (argparse convention) |
 | 3 | Rang until the ring timeout with no response (missed) |
 | 130 | Cancelled with Ctrl+C (128 + SIGINT) |
+| 143 / 129 | Terminated by SIGTERM / terminal closed (SIGHUP), cleaned up first (ADR-011) |
 
 ## 2. Architecture
 
@@ -165,8 +166,11 @@ Layers, each independent and each allowed to fail:
 2. **Terminal bell** (`\a`): every ring cycle, only when stdout is a TTY (AC8).
 3. **Sound:** first available of `pw-play` / `paplay` with the freedesktop
    `alarm-clock-elapsed.oga`, or `afplay` with a macOS system sound. Started with
-   `Popen` (stdio to `/dev/null`), re-spawned when it finishes while still ringing,
-   terminated (then killed after a short wait) on stop. `--no-sound` disables it.
+   `Popen` (stdio to `/dev/null`) and re-spawned while still ringing if it exited
+   successfully. A non-zero exit means the player can't work here (no audio server),
+   so that layer is dropped instead of re-spawned every second. On stop the player is
+   terminated, then killed after a short wait, with signals deferred so a second
+   Ctrl+C can't interrupt the cleanup. `--no-sound` disables sound.
 4. **Desktop notification:** one `notify-send` call when ringing starts, if installed.
    `--no-notify` disables it.
 

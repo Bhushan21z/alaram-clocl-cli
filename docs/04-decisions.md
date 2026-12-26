@@ -114,3 +114,47 @@ the decision.
 ---
 
 Decisions made during implementation and review are appended below.
+
+## ADR-011 · SIGTERM and SIGHUP raise an exception, like Ctrl+C
+
+- **Context:** By default SIGTERM and SIGHUP kill Python immediately. `finally` blocks
+  don't run, so the terminal stays in cbreak mode and the sound player keeps playing.
+- **Decision:** While the alarm runs, both signals raise `Terminated(signum)`. It unwinds
+  through the same `finally` blocks as `KeyboardInterrupt`, and the process exits
+  `128 + signum` (143, 129), the shell convention.
+- **Found by:** writing the e2e SIGTERM test before the handler existed.
+
+## ADR-012 · Never touch the terminal from a background job
+
+- **Context:** `alarm 25m &` is a natural thing to type. `tcsetattr` from a background
+  process group sends SIGTTOU, which **stops** the process. The alarm would never ring.
+- **Decision:** `TerminalKeys` switches to cbreak only when
+  `tcgetpgrp(fd) == getpgrp()`. A background alarm still rings (message, bell, sound,
+  notification) but takes no keys. It is answered by `fg`, or stops at the ring timeout.
+  The countdown line is suppressed while in the background so it doesn't overwrite
+  the shell prompt.
+- **Limitation:** with `stty tostop` the first write stops the job. This is left as is
+  because it is the user's explicit setting (review R9).
+
+## ADR-013 · Read stdin as a raw file descriptor
+
+- **Context:** Mixing `select()` on fd 0 with `sys.stdin.readline()` strands buffered
+  lines where `select()` can't see them. Scripted `s\nd\n` then loses the `d`.
+- **Decision:** `PipeKeys` uses `os.read` with its own line buffer, capped at 1 KiB per
+  unterminated line (review R7).
+
+## ADR-014 · Output may fail. The alarm may not.
+
+- **Context:** The review found that a Latin-1 locale (R2), a closed pipe (R4) and a
+  hung-up terminal (R3) each turned into a traceback, the first one at the moment the
+  alarm should ring.
+- **Decision:** The display never raises: writes are wrapped, non-UTF-8 streams get
+  ASCII separators, and stdout/stderr use `errors="replace"`. Ringing behaviour does not
+  depend on whether output succeeded.
+
+## ADR-015 · Escape sequences are ignored as a unit
+
+- **Context:** Review R1: the left arrow sends `ESC [ D`, and `D` dismissed the alarm.
+- **Options:** (a) only lowercase keys count; (b) drain escape sequences.
+- **Decision:** (b), which keeps `S`/`D` working with Caps Lock on and also covers
+  function keys (`ESC [ 15 ~`).
